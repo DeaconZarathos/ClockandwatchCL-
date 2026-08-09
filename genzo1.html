@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game & Watch: Genzo SGGK Custom + SDK</title>
+    <style>
+        /* --- ESTILOS GENERALES Y CONSOLA RETRO --- */
+        body {
+            background-color: #1e2522;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+
+        .game-and-watch {
+            background: linear-gradient(135deg, #1e7238, #0e4e23); 
+            border: 6px solid #072e14;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6), inset 0 2px 5px rgba(255,255,255,0.3);
+            width: 700px;
+            height: 380px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 40px;
+            box-sizing: border-box;
+        }
+
+        /* --- PANTALLA LCD --- */
+        .screen-border {
+            background-color: #eae6df;
+            border: 4px solid #3a3a3a;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+        }
+
+        .lcd-display {
+            background-color: #cbd1c5;
+            width: 360px;
+            height: 240px;
+            border: 3px solid #7a8274;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 5px 15px rgba(0,0,0,0.15);
+        }
+
+        .score-container {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-family: monospace;
+            font-weight: bold;
+            font-size: 20px;
+            color: rgba(0, 0, 0, 0.12); 
+            letter-spacing: 2px;
+            z-index: 5;
+        }
+
+        #score {
+            color: #1a221a;
+        }
+
+        .goal-net {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 75px;
+            background-image: 
+                linear-gradient(rgba(0,0,0,0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,0,0,0.04) 1px, transparent 1px);
+            background-size: 15px 15px;
+            border-top: 2px dashed rgba(0,0,0,0.12);
+        }
+
+        /* --- SEGMENTOS LCD GENERALES --- */
+        .lcd-segment {
+            position: absolute;
+            font-size: 40px;
+            font-weight: bold;
+            color: rgba(0, 0, 0, 0.03); 
+            transition: color 0.04s, opacity 0.04s;
+            text-align: center;
+            width: 70px;
+        }
+
+        .lane-0 { left: 25px; }
+        .lane-1 { left: 145px; }
+        .lane-2 { left: 265px; }
+
+        .row-0 { top: 15px; font-size: 20px; }
+        .row-1 { top: 55px; font-size: 26px; }
+        .row-2 { top: 95px; font-size: 32px; }
+        .row-3 { top: 135px; font-size: 40px; } 
+
+        .lcd-segment.active {
+            color: #1a221a !important;
+        }
+
+        /* --- SPRITE PERSONALIZADO DE GENZO --- */
+        .player-goalkeeper {
+            bottom: 10px;
+            height: 65px;
+            width: 90px;
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            filter: grayscale(100%) brightness(40%);
+            opacity: 0.06;
+            transition: opacity 0.04s, filter 0.04s;
+        }
+
+        .player-goalkeeper.active {
+            opacity: 1 !important;
+            filter: none !important;
+        }
+
+        .gk-lane-0 { left: 15px; }
+        .gk-lane-1 { left: 135px; }
+        .gk-lane-2 { left: 255px; }
+
+        .genzo-sprite {
+            position: relative;
+            width: 80px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+        }
+
+        .body-orange {
+            width: 54px;
+            height: 34px;
+            background-color: #ff841c;
+            border-radius: 0 0 12px 12px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .cap-red {
+            width: 44px;
+            height: 52px;
+            background-color: #e51d1d;
+            border-radius: 50% 50% 45% 45%;
+            position: absolute;
+            top: 2px;
+            left: 18px;
+            z-index: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: inset 0 4px 0 rgba(255,255,255,0.15);
+        }
+
+        .cap-red::before {
+            content: '';
+            position: absolute;
+            top: 15px;
+            width: 44px;
+            height: 1px;
+            background-color: rgba(0, 0, 0, 0.15);
+        }
+
+        .logo-m {
+            font-family: 'Arial', sans-serif;
+            font-size: 11px;
+            font-weight: 900;
+            color: #ffeb3b;
+            text-shadow: 1px 1px 0px rgba(0, 0, 0, 0.3);
+            margin-top: 4px;
+            position: relative;
+            z-index: 3;
+        }
+
+        .glove-green {
+            width: 20px;
+            height: 20px;
+            background-color: #1db154;
+            position: absolute;
+            z-index: 3;
+            clip-path: polygon(50% 0%, 100% 35%, 85% 100%, 15% 100%, 0% 35%);
+        }
+
+        .glove-left { left: 0px; top: 12px; transform: rotate(-15deg); }
+        .glove-right { right: 0px; top: 12px; transform: rotate(15deg); }
+
+        .lcd-text {
+            position: absolute;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-weight: bold;
+            text-align: center;
+            z-index: 5;
+        }
+
+        .game-over-text {
+            top: 35%;
+            font-size: 24px;
+            color: rgba(0, 0, 0, 0.02);
+        }
+        .game-over-text.active { color: #8b1e1e; }
+
+        .press-space-text {
+            top: 52%;
+            font-size: 13px;
+            color: rgba(0, 0, 0, 0.02);
+            width: 100%;
+        }
+        .press-space-text.active {
+            color: #1a221a;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        /* --- BOTONES DE LA CARCASA --- */
+        .left-side { position: absolute; left: 25px; top: 160px; }
+        .right-side { position: absolute; right: 25px; top: 160px; }
+        
+        .btn {
+            background-color: #dedede;
+            border: 2px solid #a1a1a1;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            box-shadow: 0 5px 0 #444, 0 8px 10px rgba(0,0,0,0.3);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            outline: none;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #444, 0 3px 5px rgba(0,0,0,0.3);
+        }
+        
+        .control-label {
+            color: #fff;
+            font-size: 11px;
+            text-align: center;
+            margin-top: 5px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .system-buttons { position: absolute; top: 25px; right: 50px; }
+        .btn-reset {
+            width: 45px;
+            height: 20px;
+            border-radius: 5px;
+            font-size: 9px;
+            background-color: #333;
+            color: white;
+            border: 1px solid #000;
+            box-shadow: 0 2px 0 #111;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-and-watch">
+        
+        <div class="system-buttons">
+            <button class="btn-reset" id="reset-btn">RESET</button>
+        </div>
+
+        <div class="left-side">
+            <button class="btn" id="left-btn">◀</button>
+            <div class="control-label">LEFT</div>
+        </div>
+
+        <div class="screen-border">
+            <div class="lcd-display">
+                <div class="score-container">88888<span style="position:absolute; right:0;" id="score">00000</span></div>
+                
+                <div class="goal-net"></div>
+
+                <div class="lcd-text game-over-text" id="game-over">GOAL! GAME OVER</div>
+                <div class="lcd-text press-space-text" id="press-space">PRESS SPACE TO DEFEND</div>
+
+                <div class="lcd-segment lane-0 row-0" id="e-0-0">⚽</div>
+                <div class="lcd-segment lane-0 row-1" id="e-0-1">⚽</div>
+                <div class="lcd-segment lane-0 row-2" id="e-0-2">⚽</div>
+                <div class="lcd-segment lane-0 row-3" id="e-0-3">⚽</div>
+
+                <div class="lcd-segment lane-1 row-0" id="e-1-0">⚽</div>
+                <div class="lcd-segment lane-1 row-1" id="e-1-1">⚽</div>
+                <div class="lcd-segment lane-1 row-2" id="e-1-2">⚽</div>
+                <div class="lcd-segment lane-1 row-3" id="e-1-3">⚽</div>
+
+                <div class="lcd-segment lane-2 row-0" id="e-2-0">⚽</div>
+                <div class="lcd-segment lane-2 row-1" id="e-2-1">⚽</div>
+                <div class="lcd-segment lane-2 row-2" id="e-2-2">⚽</div>
+                <div class="lcd-segment lane-2 row-3" id="e-2-3">⚽</div>
+
+                <div class="player-goalkeeper gk-lane-0" id="p-0">
+                    <div class="genzo-sprite">
+                        <div class="glove-green glove-left"></div>
+                        <div class="body-orange"></div>
+                        <div class="cap-red"><span class="logo-m">M</span></div>
+                        <div class="glove-green glove-right"></div>
+                    </div>
+                </div>
+
+                <div class="player-goalkeeper gk-lane-1" id="p-1">
+                    <div class="genzo-sprite">
+                        <div class="glove-green glove-left"></div>
+                        <div class="body-orange"></div>
+                        <div class="cap-red"><span class="logo-m">M</span></div>
+                        <div class="glove-green glove-right"></div>
+                    </div>
+                </div>
+
+                <div class="player-goalkeeper gk-lane-2" id="p-2">
+                    <div class="genzo-sprite">
+                        <div class="glove-green glove-left"></div>
+                        <div class="body-orange"></div>
+                        <div class="cap-red"><span class="logo-m">M</span></div>
+                        <div class="glove-green glove-right"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="right-side">
+            <button class="btn" id="right-btn">▶</button>
+            <div class="control-label">RIGHT</div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. CONEXIÓN WEBSOCKET CON EL SERVIDOR PYTHON ---
+        const ws = new WebSocket("ws://localhost:8765");
+
+        ws.onopen = () => console.log("Conectado al backend neuronal de Python.");
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            
+            if (data.weights) {
+                console.log("Pesos neuronales actuales por carril:", data.weights);
+            }
+
+            // Sincronización directa basada en el carril objetivo calculado por Python
+            if (gameRunning && !isGameOver && data.target_lane !== undefined) {
+                playerLane = data.target_lane;
+                updatePlayerDisplay();
+            }
+        };
+
+        let playerLane = 1; 
+        let score = 0;
+        let isGameOver = false;
+        let gameRunning = false; 
+        let gameSpeed = 350; 
+        let gameInterval;
+        let activeBalls = [];
+
+        const gameOverText = document.getElementById('game-over');
+        const pressSpaceText = document.getElementById('press-space');
+        const scoreDisplay = document.getElementById('score');
+
+        function standbyMode() {
+            clearInterval(gameInterval);
+            gameRunning = false;
+            isGameOver = false;
+            score = 0;
+            playerLane = 1;
+            activeBalls = [];
+            
+            updateScore();
+            clearAllDisplay();
+            
+            gameOverText.classList.remove('active');
+            pressSpaceText.classList.add('active'); 
+            document.getElementById('p-1').classList.add('active'); 
+        }
+
+        function startGame() {
+            if (gameRunning) return;
+            
+            gameRunning = true;
+            isGameOver = false;
+            score = 0;
+            gameSpeed = 350;
+            playerLane = 1;
+            activeBalls = [];
+            
+            pressSpaceText.classList.remove('active');
+            gameOverText.classList.remove('active');
+            
+            updateScore();
+            updatePlayerDisplay();
+            clearAllDisplay();
+            
+            clearInterval(gameInterval);
+            gameInterval = setInterval(clockStep, gameSpeed);
+        }
+
+        function clearAllDisplay() {
+            for (let lane = 0; lane < 3; lane++) {
+                for (let row = 0; row < 4; row++) {
+                    document.getElementById(`e-${lane}-${row}`).classList.remove('active');
+                }
+            }
+        }
+
+        function updatePlayerDisplay() {
+            document.getElementById('p-0').classList.remove('active');
+            document.getElementById('p-1').classList.remove('active');
+            document.getElementById('p-2').classList.remove('active');
+            
+            if (gameRunning && !isGameOver) {
+                document.getElementById(`p-${playerLane}`).classList.add('active');
+            }
+        }
+
+        function updateScore() {
+            let zeroFilled = ('00000' + score).slice(-5);
+            scoreDisplay.innerText = zeroFilled;
+        }
+
+        function clockStep() {
+            if (!gameRunning || isGameOver) return;
+
+            let missedBall = activeBalls.some(ball => ball.row === 3 && ball.lane !== playerLane);
+            
+            if (missedBall) {
+                triggerGameOver();
+                return;
+            }
+
+            let caughtCount = activeBalls.filter(ball => ball.row === 3 && ball.lane === playerLane).length;
+            if (caughtCount > 0) {
+                score += 10 * caughtCount;
+                updateScore();
+                
+                if (score % 50 === 0 && gameSpeed > 110) {
+                    gameSpeed -= 25;
+                    clearInterval(gameInterval);
+                    gameInterval = setInterval(clockStep, gameSpeed);
+                }
+            }
+
+            clearAllDisplay();
+
+            for (let i = 0; i < activeBalls.length; i++) {
+                activeBalls[i].row++;
+            }
+
+            activeBalls = activeBalls.filter(ball => ball.row <= 3);
+
+            if (Math.random() > 0.45 && activeBalls.filter(b => b.row === 0).length === 0) {
+                let randomLane = Math.floor(Math.random() * 3);
+                if (activeBalls.length === 0 || !isGoalieTrapped(randomLane)) {
+                    activeBalls.push({ lane: randomLane, row: 0 });
+                }
+            }
+
+            activeBalls.forEach(ball => {
+                if (ball.row >= 0 && ball.row <= 3) {
+                    let segment = document.getElementById(`e-${ball.lane}-${ball.row}`);
+                    if (segment) segment.classList.add('active');
+                }
+            });
+
+            // --- 2. ENVIAR ESTADO DEL JUEGO A PYTHON EN CADA CICLO ---
+            if (ws.readyState === WebSocket.OPEN && gameRunning) {
+                const payload = {
+                    playerLane: playerLane,
+                    activeBalls: activeBalls
+                };
+                ws.send(JSON.stringify(payload));
+            }
+        }
+
+        function isGoalieTrapped(lane) {
+            return activeBalls.some(b => b.row === 1 && b.lane === lane);
+        }
+
+        function triggerGameOver() {
+            isGameOver = true;
+            gameRunning = false;
+            clearInterval(gameInterval);
+            
+            gameOverText.classList.add('active');
+            pressSpaceText.classList.add('active'); 
+            
+            document.getElementById('p-0').classList.add('active');
+            document.getElementById('p-1').classList.add('active');
+            document.getElementById('p-2').classList.add('active');
+        }
+
+        function moveLeft() {
+            if (!gameRunning || isGameOver) return;
+            if (playerLane > 0) {
+                playerLane--;
+                updatePlayerDisplay();
+            }
+        }
+
+        function moveRight() {
+            if (!gameRunning || isGameOver) return;
+            if (playerLane < 2) {
+                playerLane++;
+                updatePlayerDisplay();
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') moveLeft();
+            if (e.key === 'ArrowRight') moveRight();
+            
+            if (e.key === ' ' || e.code === 'Space') {
+                e.preventDefault(); 
+                if (!gameRunning) {
+                    startGame();
+                }
+            }
+        });
+
+        document.getElementById('left-btn').addEventListener('click', moveLeft);
+        document.getElementById('right-btn').addEventListener('click', moveRight);
+        document.getElementById('reset-btn').addEventListener('click', standbyMode);
+
+        standbyMode();
+    </script>
+</body>
+</html>
